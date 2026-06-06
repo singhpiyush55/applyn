@@ -1,0 +1,75 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Stores each logged-in Google user
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  image         String?
+  createdAt     DateTime  @default(now())
+
+  // One user has one profile
+  profile       Profile?
+
+  // NextAuth needs this to store OAuth tokens (including Gmail access token)
+  accounts      Account[]
+  sessions      Session[]
+}
+
+// Stores the user's resume and background info for email generation
+model Profile {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id])
+
+  // All fields are plain text — easy to read and send to LLM
+  fullName        String
+  phone           String?
+  linkedinUrl     String?
+  resumeDriveLink String   // Public Google Drive link to resume folder
+  ugCollege       String?
+  ugCourse        String?
+  pgCollege       String?
+  pgCourse        String?
+  skills          String   // Comma-separated e.g. "Node.js, PostgreSQL, React"
+  experience      String   // Free text — describe work experience
+  projects        String?  // Free text — describe notable projects
+  extraInfo       String?  // Anything else the user wants LLM to know
+
+  updatedAt       DateTime @updatedAt
+}
+
+// NextAuth required tables below — do not change these
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?  // Gmail access token lives here
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
